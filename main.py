@@ -1,6 +1,6 @@
 from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
-from langchain.messages import SystemMessage, HumanMessage, AIMessage, ToolCall, ToolMessage
+from langchain.messages import SystemMessage, HumanMessage, AIMessage, AIMessageChunk, ToolCall, ToolMessage
 from langchain.tools import tool
 from dotenv import load_dotenv
 
@@ -60,8 +60,11 @@ while True:
         break
     history.append(HumanMessage(message))
     response = ""
-    for chunk in model.stream(history):
-        response += chunk.content
-        print(chunk.content, end="", flush=True)
+    for chunk in agent.stream({"messages": history}, stream_mode="messages"):
+        if(isinstance(chunk[0], AIMessageChunk)):
+            print(chunk[0].content, end="", flush=True)
+            response += chunk[0].content
+        #print(chunk)
+        #print("\n\n")
     history.append(AIMessage(response))
     print("\n")
