@@ -1,9 +1,10 @@
 from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
-from langchain.messages import SystemMessage, HumanMessage, AIMessage, AIMessageChunk, ToolCall, ToolMessage
+from langchain.messages import HumanMessage, AIMessage, AIMessageChunk
 from langchain.tools import tool
 from dotenv import load_dotenv
 
+#loading API key
 load_dotenv()
 
 @tool
@@ -54,17 +55,45 @@ agent = create_agent(
 
 history = []
 
+# Mapping the names of the tools with their description. The descriptions will be concatenated
+# in a string that will be shown to the user to inform them of when the model uses the
+# corresponding tool.
+toolNameToDescription = {
+    "CountLetterInString": "count letters in a string",
+    "CompareNumbers": "compare two numbers"
+}
+
+#main conversation loop
 while True:
-    message = input(">>>")
+    message = input("User: ")
     if message == "/exit":
         break
+
+    #manually managing context for better control
     history.append(HumanMessage(message))
     response = ""
+
+    #this flag signals when to print "AI" before the AI's response in every conversation turn
+    hasIdentifiedTheAI = False
+
+    #streaming with stream_mode="messages", to have better control of how streaming tokens
+    #are handled, and to stream the tokens from the AI's responses in real time as they arrive
     for chunk in agent.stream({"messages": history}, stream_mode="messages"):
-        if(isinstance(chunk[0], AIMessageChunk)):
+        #handling the AI's responses and tool calls, but not the tool results, as it isn't needed
+        if isinstance(chunk[0], AIMessageChunk):
+            #handling tool calls, if there are any
+            for call in chunk[0].tool_calls:
+                tool_name = call["name"]
+                if tool_name != "":
+                    #showing the user when a tool is used
+                    print(f"\nUsing tool to {toolNameToDescription[tool_name]}...", end="", flush=True)
+            #Identifying the AI in every conversation turn
+            if not hasIdentifiedTheAI and chunk[0].content != "":
+                print("\nAI: ", end="", flush=True)
+                hasIdentifiedTheAI = True
+            #Showing the AI's response to the user
             print(chunk[0].content, end="", flush=True)
             response += chunk[0].content
-        #print(chunk)
-        #print("\n\n")
+    #Managing context manually for better control
     history.append(AIMessage(response))
     print("\n")
