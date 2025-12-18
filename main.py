@@ -75,6 +75,8 @@ while True:
 
     #this flag signals when to print "AI" before the AI's response in every conversation turn
     hasIdentifiedTheAI = False
+    #To guarantee a tool call is not announced more than once
+    tool_call_ids = set()
 
     #streaming with stream_mode="messages", to have better control of how streaming tokens
     #are handled, and to stream the tokens from the AI's responses in real time as they arrive
@@ -82,9 +84,11 @@ while True:
         #handling the AI's responses and tool calls, but not the tool results, as it isn't needed
         if isinstance(chunk[0], AIMessageChunk):
             #handling tool calls, if there are any
-            for call in chunk[0].tool_calls:
-                tool_name = call["name"]
-                if tool_name != "":
+            for tool_call in chunk[0].tool_calls:
+                tool_name = tool_call["name"]
+                tool_call_id = tool_call["id"]
+                if tool_name != "" and tool_call_id not in tool_call_ids:
+                    tool_call_ids.add(tool_call_id)
                     #showing the user when a tool is used
                     print(f"\nUsing tool to {toolNameToDescription[tool_name]}...", end="", flush=True)
             #Identifying the AI in every conversation turn
